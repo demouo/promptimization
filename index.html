@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <title>Raw Prompt Visualizer</title>
+    <style>
+        :root {
+            --bg-color: #1e1e1e;
+            --text-color: #d4d4d4;
+            --panel-bg: #252526;
+            --system-bg: #3c2a2a;
+            --user-bg: #264f78;
+            --assistant-bg: #2d5a3f;
+            --tag-color: #569cd6;
+            --think-bg: #3a3a10;
+        }
+
+        body {
+            margin: 0;
+            display: flex;
+            height: 100vh;
+            font-family: 'Consolas', 'Monaco', monospace;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+        }
+
+        .container {
+            display: flex;
+            width: 100%;
+        }
+
+        /* 左侧输入区 */
+        .input-pane {
+            width: 40%;
+            padding: 20px;
+            border-right: 1px solid #444;
+            display: flex;
+            flex-direction: column;
+        }
+
+        textarea {
+            width: 100%;
+            height: 100%;
+            background-color: var(--panel-bg);
+            color: #fff;
+            border: 1px solid #444;
+            padding: 10px;
+            font-family: inherit;
+            resize: none;
+            outline: none;
+        }
+
+        /* 右侧预览区 */
+        .preview-pane {
+            width: 60%;
+            padding: 20px;
+            overflow-y: auto;
+            background-color: #1e1e1e;
+        }
+
+        /* 渲染样式 */
+        .role-block {
+            margin-bottom: 15px;
+            padding: 10px;
+            border-radius: 6px;
+            border-left: 4px solid transparent;
+        }
+
+        .role-label {
+            font-weight: bold;
+            font-size: 0.8em;
+            text-transform: uppercase;
+            opacity: 0.7;
+            margin-bottom: 5px;
+            display: block;
+        }
+
+        /* 角色配色 */
+        .role-system {
+            background-color: rgba(255, 99, 71, 0.1);
+            border-left-color: tomato;
+        }
+
+        .role-user {
+            background-color: rgba(100, 149, 237, 0.1);
+            border-left-color: cornflowerblue;
+        }
+
+        .role-assistant {
+            background-color: rgba(60, 179, 113, 0.1);
+            border-left-color: mediumseagreen;
+        }
+
+        /* 特殊标签高亮 */
+        .special-tag {
+            color: var(--tag-color);
+            font-weight: bold;
+        }
+
+        .think-block {
+            background-color: rgba(255, 255, 0, 0.1);
+            border-left: 2px solid yellow;
+            padding: 5px 10px;
+            margin: 5px 0;
+            font-style: italic;
+            color: #ddd;
+        }
+
+        .code-snippet {
+            font-family: monospace;
+            background: #000;
+            padding: 2px 4px;
+            border-radius: 3px;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div class="container">
+        <div class="input-pane">
+            <h3 style="margin-top:0">Raw Input (粘贴原始文本)</h3>
+            <textarea id="rawInput" placeholder="在此粘贴类似于 <|im_start|>system\n... 的文本"></textarea>
+        </div>
+        <div class="preview-pane">
+            <h3 style="margin-top:0">Visualized Render (可视化预览)</h3>
+            <div id="output"></div>
+        </div>
+    </div>
+
+    <script>
+        const input = document.getElementById('rawInput');
+        const output = document.getElementById('output');
+
+        // 默认测试数据
+        const defaultText = `<|im_start|>system\\nYou're a helpful assistant.\\n<|im_start|>user\\nFor any question, use:\\n<think> reasoning </think>\\nThen answer.\\n\\nQuestion: Hello!\\n<|im_start|>assistant\\n`;
+        input.value = defaultText;
+
+        function render() {
+            let text = input.value;
+
+            // 1. 处理转义符 \n -> 换行
+            // 注意：用户粘贴进来的可能是真实的换行，也可能是字符串字面量 "\\n"
+            text = text.replace(/\\n/g, '\n');
+
+            // 2. 为了防止HTML注入，先转义基本字符
+            text = text.replace(/&/g, "&amp;")
+                .replace(/</g, "&lt;")
+                .replace(/>/g, "&gt;");
+
+            // 3. 处理 ChatML 标记 <|im_start|>role
+            // 我们用正则把它们切分成块
+            // 逻辑：将 &lt;|im_start|&gt; 替换为明显的分割线，稍后处理
+
+            // 更简单的处理方式：利用正则替换包裹 div
+            // 匹配模式： <|im_start|>role ... content
+
+            const roleRegex = /&lt;\|im_start\|&gt;(system|user|assistant)([\s\S]*?)(?=&lt;\|im_start\|&gt;|$)/gi;
+
+            let html = text.replace(roleRegex, (match, role, content) => {
+                return `<div class="role-block role-${role.toLowerCase()}">
+                        <span class="role-label">${role.toUpperCase()}</span>
+                        <div class="role-content">${processContent(content)}</div>
+                    </div>`;
+            });
+
+            // 如果没有匹配到任何 ChatML 格式，直接渲染内容
+            if (html === text) {
+                html = processContent(text);
+            }
+
+            output.innerHTML = html;
+        }
+
+        function processContent(content) {
+            // 4. 处理内容内部的特殊标签 (Think, Search, etc.)
+            // 恢复换行符显示
+            let processed = content.replace(/\n/g, '<br>');
+
+            // 高亮 <think>...</think>
+            processed = processed.replace(
+                /&lt;think&gt;([\s\S]*?)&lt;\/think&gt;/gi,
+                '<div class="think-block"><span class="special-tag">&lt;think&gt;</span>$1<span class="special-tag">&lt;/think&gt;</span></div>'
+            );
+
+            // 高亮 <search>...</search> 等单行标签
+            processed = processed.replace(
+                /&lt;(search|answer|information)&gt;/gi,
+                '<span class="special-tag">&lt;$1&gt;</span>'
+            );
+            processed = processed.replace(
+                /&lt;\/(search|answer|information)&gt;/gi,
+                '<span class="special-tag">&lt;/$1&gt;</span>'
+            );
+
+            return processed;
+        }
+
+        // 监听输入
+        input.addEventListener('input', render);
+        // 初始化
+        render();
+    </script>
+
+</body>
+
+</html>
