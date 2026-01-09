@@ -99,14 +99,12 @@
         }
 
         .think-block {
-            background-color: #f0f0f0;
-            border-left: 3px solid #999;
-            padding: 12px 16px;
-            margin: 8px 0;
-            border-radius: 6px;
-            font-family: monospace;
-            font-size: 13px;
-            color: #333;
+            background-color: rgba(255, 255, 0, 0.1);
+            border-left: 2px solid yellow;
+            padding: 5px 10px;
+            margin: 5px 0;
+            font-style: italic;
+            color: #ddd;
         }
 
         .code-snippet {
@@ -114,22 +112,6 @@
             background: #000;
             padding: 2px 4px;
             border-radius: 3px;
-        }
-
-        .media-block {
-            margin: 8px 0;
-        }
-
-        .media-block img {
-            max-width: 100%;
-            border-radius: 6px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
-        }
-
-        .media-block video {
-            max-width: 100%;
-            border-radius: 6px;
-            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
         }
     </style>
 </head>
@@ -210,18 +192,6 @@
             processed = processed.replace(
                 /&lt;\/(search|answer|information)&gt;/gi,
                 '<span class="special-tag">&lt;/$1&gt;</span>'
-            );
-
-            // 处理 <image src="..."> 标签
-            processed = processed.replace(
-                /&lt;image\s+src="([^"]*)"\s*&gt;/gi,
-                '<div class="media-block"><img src="$1" loading="lazy" onerror="this.parentElement.innerHTML=\'Image failed to load\'"></div>'
-            );
-
-            // 处理 <video src="..."> 标签
-            processed = processed.replace(
-                /&lt;video\s+src="([^"]*)"\s*&gt;/gi,
-                '<div class="media-block"><video src="$1" controls preload="none"></video></div>'
             );
 
             return processed;
